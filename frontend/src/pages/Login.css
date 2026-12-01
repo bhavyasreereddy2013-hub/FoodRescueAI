@@ -1,0 +1,26 @@
+.auth-page { display: flex; min-height: 610px; align-items: center; justify-content: center; padding: 55px 20px; background: radial-gradient(ellipse at 50% 30%, #f5faf3 0, #f8faf8 45%, #f4f7f4 100%); }
+.auth-card { width: 100%; padding: 38px; border: 1px solid #e8eee8; border-radius: 18px; background: #fff; box-shadow: var(--shadow); }
+.login-card { max-width: 448px; text-align: center; }
+.auth-brand { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 28px; color: var(--green-800); font-family: Manrope, sans-serif; font-size: 19px; font-weight: 800; letter-spacing: -.05em; text-decoration: none; }
+.auth-brand svg { color: var(--green-600); }
+.auth-brand span { margin-left: -6px; color: #d4984d; }
+.auth-icon { display: grid; width: 49px; height: 49px; place-items: center; margin: 0 auto 15px; border-radius: 15px; background: var(--green-100); color: var(--green-700); }
+.auth-card h1 { margin: 0 0 8px; color: var(--green-900); font-size: 27px; letter-spacing: -.05em; }
+.auth-subtitle { margin: 0 0 26px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.auth-form { display: flex; flex-direction: column; text-align: left; }
+.auth-form label { display: block; margin: 0 0 7px; color: #384b40; font-size: 12px; font-weight: 700; }
+.auth-form input, .auth-form select, .auth-form textarea { width: 100%; min-height: 43px; padding: 10px 12px; border: 1px solid #dfe7e0; border-radius: 8px; outline: none; background: #fff; color: var(--ink); font-size: 13px; transition: border-color 140ms, box-shadow 140ms; }
+.auth-form input { margin-bottom: 17px; }
+.auth-form input:focus, .auth-form select:focus, .auth-form textarea:focus { border-color: #69a17a; box-shadow: 0 0 0 3px rgba(57,141,89,.1); }
+.auth-form input::placeholder { color: #a4aea7; }
+.auth-submit { width: 100%; min-height: 46px; margin-top: 6px; }
+.auth-switch { margin: 23px 0 0; color: var(--muted); font-size: 12px; }
+.auth-switch a { color: var(--green-700); font-weight: 700; text-decoration: none; }
+.auth-switch a:hover { text-decoration: underline; }
+.back-home { display: inline-flex; align-items: center; gap: 7px; margin-top: 18px; color: #738078; font-size: 12px; text-decoration: none; }
+.back-home:hover { color: var(--green-700); }
+
+@media (max-width: 500px) {
+  .auth-page { min-height: 570px; padding: 30px 14px; }
+  .auth-card { padding: 29px 21px; }
+}

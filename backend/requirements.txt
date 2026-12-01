@@ -1,0 +1,6 @@
+Flask>=2.3,<4
+Flask-Cors>=4,<6
+PyMongo>=4.6,<5
+bcrypt>=4.1,<6
+PyJWT>=2.8,<3
+python-dotenv>=1.0,<2

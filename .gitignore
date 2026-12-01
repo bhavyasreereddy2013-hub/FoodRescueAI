@@ -1,0 +1,24 @@
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+frontend/node_modules/
+frontend/dist/
+
+# Local database files and exports
+*.db
+*.sqlite
+*.sqlite3
+*.bson
+*.archive
+dump/
+mongodump/
+
+# Private keys
+*.pem
+*.key

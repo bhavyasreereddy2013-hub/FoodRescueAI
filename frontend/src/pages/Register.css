@@ -1,0 +1,32 @@
+.register-page { min-height: 100vh; align-items: flex-start; padding-top: 45px; padding-bottom: 60px; }
+.register-card { max-width: 700px; padding: 37px 43px; }
+.register-card > .auth-brand { display: flex; width: max-content; margin: 0 auto 21px; }
+.register-card > h1, .register-card > .auth-subtitle { text-align: center; }
+.register-card > h1 { font-size: 30px; }
+.register-card > .auth-subtitle { margin-bottom: 22px; }
+.role-selection { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 24px; }
+.role-option { display: flex; min-height: 61px; align-items: center; justify-content: center; gap: 10px; border: 1px solid #e1e9e2; border-radius: 10px; background: #fff; color: #64736a; font-size: 13px; font-weight: 700; cursor: pointer; transition: background 150ms, border-color 150ms, color 150ms; }
+.role-option:hover { border-color: #9dc7a6; }
+.role-option.selected { border-color: var(--green-600); background: #f0f7f1; color: var(--green-800); box-shadow: inset 0 0 0 1px var(--green-600); }
+.register-form { gap: 0; }
+.register-form .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 15px; }
+.register-form .form-grid > div { min-width: 0; }
+.register-form .form-grid input { margin-bottom: 17px; }
+.register-form > input { margin-bottom: 17px; }
+.category-options { margin: 2px 0 17px; padding: 13px 14px; border: 1px solid #e4ebe4; border-radius: 9px; }
+.category-options legend { padding: 0 5px; color: #384b40; font-size: 12px; font-weight: 700; }
+.category-checks { display: flex; flex-wrap: wrap; gap: 9px 16px; }
+.category-checks label { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: #53645a; font-size: 12px; font-weight: 500; }
+.category-checks input { width: 14px; min-height: auto; height: 14px; margin: 0; accent-color: var(--green-700); }
+.category-options small, .coordinates-details p { display: block; margin-top: 9px; color: #89958d; font-size: 11px; }
+.coordinates-details { margin: 0 0 16px; padding: 12px 14px; border: 1px solid #e4ebe4; border-radius: 9px; }
+.coordinates-details summary { color: #42564a; font-size: 12px; font-weight: 700; cursor: pointer; }
+.coordinates-details p { margin-bottom: 9px; }
+.coordinates-details .form-grid { margin-top: 12px; }
+.register-card .auth-switch { text-align: center; }
+
+@media (max-width: 560px) {
+  .register-page { padding: 20px 12px 35px; }
+  .register-card { padding: 28px 20px; }
+  .register-form .form-grid { grid-template-columns: 1fr; }
+}
