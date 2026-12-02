@@ -1,12 +1,14 @@
 import os
 import unittest
 from datetime import timedelta
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import bcrypt
 from pymongo import ReturnDocument
+from pymongo.errors import ConfigurationError, ServerSelectionTimeoutError
 
-from app import app, rank_ngo_matches, utc_now
+import app as app_module
+from app import app, get_jwt_secret, rank_ngo_matches, utc_now
 
 
 class FakeCursor(list):
@@ -112,11 +114,56 @@ class FakeDatabase:
         self.donations = FakeCollection()
 
 
+class MongoConfigurationTests(unittest.TestCase):
+    def test_missing_uri_fails_without_falling_back_to_localhost(self):
+        with patch.multiple(
+            app_module,
+            _mongo_client=None,
+            _database=None,
+            _indexes_ready=False,
+        ):
+            with patch.dict(os.environ, {"MONGO_URI": ""}):
+                with patch.object(app_module, "MongoClient") as factory:
+                    with self.assertRaisesRegex(ConfigurationError, "MONGO_URI"):
+                        app_module.get_database()
+
+        factory.assert_not_called()
+
+    def test_database_name_is_explicit_and_connection_timeouts_are_configured(self):
+        uri = "mongodb+srv://user:password@cluster.example/"
+        client = MagicMock()
+        database = MagicMock()
+        client.__getitem__.return_value = database
+
+        with patch.multiple(
+            app_module,
+            _mongo_client=None,
+            _database=None,
+            _indexes_ready=False,
+        ):
+            with patch.object(app_module, "MongoClient", return_value=client) as factory:
+                with patch.dict(
+                    os.environ,
+                    {"MONGO_URI": uri, "MONGO_DB_NAME": "foodrescue_ai"},
+                ):
+                    self.assertIs(app_module.get_database(), database)
+
+        factory.assert_called_once_with(
+            uri,
+            connectTimeoutMS=5000,
+            serverSelectionTimeoutMS=5000,
+            socketTimeoutMS=20000,
+            tz_aware=True,
+        )
+        client.__getitem__.assert_called_once_with("foodrescue_ai")
+        client.admin.command.assert_called_once_with("ping")
+
+
 class FoodRescueApiTests(unittest.TestCase):
     def setUp(self):
         self.database = FakeDatabase()
         self.environment = patch.dict(
-            os.environ, {"JWT_SECRET": "test-secret-value-that-is-at-least-32-bytes"}
+            os.environ, {"JWT_SECRET_KEY": "test-secret-value-that-is-at-least-32-bytes"}
         )
         self.environment.start()
         self.database_patch = patch("app.get_database", return_value=self.database)
@@ -163,6 +210,62 @@ class FoodRescueApiTests(unittest.TestCase):
     @staticmethod
     def auth(token):
         return {"Authorization": f"Bearer {token}"}
+
+    def test_root_is_healthy_without_a_database_query(self):
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["project"], "FoodRescue AI")
+
+    def test_health_reports_database_readiness(self):
+        healthy = self.client.get("/api/health")
+        self.assertEqual(healthy.status_code, 200)
+        self.assertEqual(healthy.get_json(), {
+            "status": "healthy",
+            "database": "connected",
+        })
+
+        with patch(
+            "app.get_database",
+            side_effect=ServerSelectionTimeoutError(
+                "Could not connect to mongodb+srv://user:password@cluster.example/"
+            ),
+        ):
+            with self.assertLogs("app", level="ERROR") as captured:
+                unavailable = self.client.get("/api/health")
+
+        self.assertEqual(unavailable.status_code, 503)
+        self.assertEqual(unavailable.get_json(), {
+            "status": "unavailable",
+            "database": "unavailable",
+        })
+        self.assertIn("ServerSelectionTimeoutError", captured.output[0])
+        self.assertIn("[REDACTED]@", captured.output[0])
+        self.assertNotIn("password", captured.output[0])
+
+    def test_jwt_secret_key_is_preferred_with_legacy_fallback(self):
+        with patch.dict(
+            os.environ,
+            {
+                "JWT_SECRET_KEY": "canonical-secret-value-that-is-at-least-32",
+                "JWT_SECRET": "legacy-secret-value-that-is-at-least-32-bytes",
+            },
+        ):
+            self.assertEqual(
+                get_jwt_secret(),
+                "canonical-secret-value-that-is-at-least-32",
+            )
+
+        with patch.dict(
+            os.environ,
+            {
+                "JWT_SECRET_KEY": "",
+                "JWT_SECRET": "legacy-secret-value-that-is-at-least-32-bytes",
+            },
+        ):
+            self.assertEqual(
+                get_jwt_secret(),
+                "legacy-secret-value-that-is-at-least-32-bytes",
+            )
 
     def create_donation(self, token):
         return self.client.post("/api/donations", headers=self.auth(token), json={

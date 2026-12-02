@@ -10,7 +10,9 @@ services:
     envVars:
       - key: MONGO_URI
         sync: false
-      - key: JWT_SECRET
+      - key: MONGO_DB_NAME
+        value: foodrescue_ai
+      - key: JWT_SECRET_KEY
         generateValue: true
       - key: CORS_ORIGINS
         value: https://foodrescue-ai-frontend.onrender.com

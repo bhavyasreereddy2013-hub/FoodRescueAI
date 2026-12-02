@@ -14,7 +14,7 @@ from dotenv import load_dotenv
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 from pymongo import MongoClient, ReturnDocument
-from pymongo.errors import DuplicateKeyError, PyMongoError
+from pymongo.errors import ConfigurationError, DuplicateKeyError, PyMongoError
 
 load_dotenv()
 
@@ -51,6 +51,20 @@ _database = None
 _indexes_ready = False
 
 
+def get_jwt_secret():
+    return os.getenv("JWT_SECRET_KEY") or os.getenv("JWT_SECRET", "")
+
+
+def log_mongo_error(context, error):
+    message = re.sub(
+        r"(mongodb(?:\+srv)?://)[^@\s]+@",
+        r"\1[REDACTED]@",
+        str(error),
+        flags=re.IGNORECASE,
+    )
+    app.logger.error("%s failed (%s): %s", context, type(error).__name__, message)
+
+
 def utc_now():
     return datetime.now(timezone.utc)
 
@@ -63,10 +77,21 @@ def as_utc(value):
 
 def get_database():
     global _mongo_client, _database, _indexes_ready
-    uri = os.getenv("MONGO_URI", "mongodb://127.0.0.1:27017/foodrescue_ai")
+    uri = os.getenv("MONGO_URI", "").strip()
+    if not uri:
+        raise ConfigurationError("MONGO_URI must be configured.")
+    database_name = os.getenv("MONGO_DB_NAME", "foodrescue_ai").strip()
+    if not database_name:
+        raise ConfigurationError("MONGO_DB_NAME must not be empty.")
     if _mongo_client is None:
-        _mongo_client = MongoClient(uri, serverSelectionTimeoutMS=1800, tz_aware=True)
-        _database = _mongo_client.get_database()
+        _mongo_client = MongoClient(
+            uri,
+            connectTimeoutMS=5000,
+            serverSelectionTimeoutMS=5000,
+            socketTimeoutMS=20000,
+            tz_aware=True,
+        )
+        _database = _mongo_client[database_name]
     _mongo_client.admin.command("ping")
     if not _indexes_ready:
         _database.users.create_index("email", unique=True)
@@ -223,9 +248,11 @@ def public_user(user):
 
 
 def issue_token(user):
-    secret = os.getenv("JWT_SECRET", "")
+    secret = get_jwt_secret()
     if len(secret) < 32:
-        raise RuntimeError("JWT_SECRET must be set to a random value of at least 32 characters.")
+        raise RuntimeError(
+            "JWT_SECRET_KEY must be set to a random value of at least 32 characters."
+        )
     return jwt.encode(
         {
             "sub": user["_id"],
@@ -246,10 +273,10 @@ def require_auth(*roles):
             scheme, _, token = authorization.partition(" ")
             if scheme.lower() != "bearer" or not token:
                 return response_error("Sign in to continue.", 401)
-            secret = os.getenv("JWT_SECRET", "")
+            secret = get_jwt_secret()
             if len(secret) < 32:
                 return response_error(
-                    "Authentication is not configured. Set a secure JWT_SECRET.", 503
+                    "Authentication is not configured. Set a secure JWT_SECRET_KEY.", 503
                 )
             try:
                 claims = jwt.decode(token, secret, algorithms=["HS256"])
@@ -480,7 +507,7 @@ def donation_response(donation):
 
 @app.errorhandler(PyMongoError)
 def handle_database_error(error):
-    app.logger.error("MongoDB request failed: %s", error)
+    log_mongo_error("MongoDB request", error)
     return response_error(
         "The database is unavailable. Check MONGO_URI and ensure MongoDB is running.", 503
     )
@@ -501,7 +528,8 @@ def home():
 def health():
     try:
         get_database()
-    except PyMongoError:
+    except PyMongoError as error:
+        log_mongo_error("MongoDB health check", error)
         return jsonify({"status": "unavailable", "database": "unavailable"}), 503
     return jsonify({"status": "healthy", "database": "connected"})
 
@@ -844,4 +872,4 @@ def admin_donations():
 
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=int(os.getenv("PORT", "5000")), debug=False)
+    app.run(host="0.0.0.0", port=int(os.getenv("PORT", "5000")), debug=False)
