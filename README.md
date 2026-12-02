@@ -48,6 +48,30 @@ FoodRescue AI connects food donors with local NGOs so safe surplus food can be c
 
    Open the local URL printed by Vite (normally `http://localhost:5173`). Vite proxies `/api` requests to the Flask API. For a separately hosted API, set `VITE_API_URL` and `CORS_ORIGINS` appropriately.
 
+## Production deployment (Render, MongoDB Atlas, and Vercel)
+
+The backend is a WSGI application exposed as `app` in `backend/app.py`. Render runs it with Gunicorn and binds to Render's assigned `PORT`; the built-in Flask server is only for local development.
+
+### Backend on Render
+
+The root-level `render.yaml` defines a Python web service with `backend` as its root directory, a Gunicorn start command, and `/api/health` as its health check. Create the service from the Blueprint and configure these environment variables in Render:
+
+- `MONGO_URI`: the MongoDB Atlas connection string. Keep its credentials in Render only.
+- `JWT_SECRET`: Render generates a value for the Blueprint. If configuring the service manually, use a unique random value of at least 32 characters.
+- `CORS_ORIGINS`: the exact Vercel site origin, such as `https://foodrescue.example`, with no path. Multiple origins may be comma-separated.
+
+Configure Atlas network access to allow the Render service's outbound IP addresses. Do not put Atlas credentials in a `VITE_` variable or in frontend configuration.
+
+### Frontend on Vercel
+
+Set the Vercel project root directory to `frontend`, with `npm run build` as the build command and `dist` as the output directory. Set this build environment variable:
+
+- `VITE_API_URL`: the Render backend origin, such as `https://foodrescue-api.onrender.com` (HTTPS origin only; do not append `/api`).
+
+Set it for each Vercel environment you deploy. The frontend fails API requests with a configuration error if this value is missing, invalid, or points to localhost in a production build. `frontend/vercel.json` rewrites client-side routes to the SPA entry point so refreshing dashboard URLs serves the application.
+
+Only the local Vite development server proxies `/api` to `127.0.0.1:5000`; deployed frontend requests use `VITE_API_URL`. MongoDB and JWT secrets are read only by the backend.
+
 ## First-use walkthrough
 
 1. Register a **Food Donor** account and an **NGO** account. NGO capacity and accepted categories feed the recommendation rules.
