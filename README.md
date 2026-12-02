@@ -48,29 +48,25 @@ FoodRescue AI connects food donors with local NGOs so safe surplus food can be c
 
    Open the local URL printed by Vite (normally `http://localhost:5173`). Vite proxies `/api` requests to the Flask API. For a separately hosted API, set `VITE_API_URL` and `CORS_ORIGINS` appropriately.
 
-## Production deployment (Render, MongoDB Atlas, and Vercel)
+## Zero-cost deployment (Render Free and MongoDB Atlas Free)
 
-The backend is a WSGI application exposed as `app` in `backend/app.py`. Render runs it with Gunicorn and binds to Render's assigned `PORT`; the built-in Flask server is only for local development.
+The backend is a WSGI application exposed as `app` in `backend/app.py`. Render runs it with Gunicorn and binds to Render's assigned `PORT`; the built-in Flask server is only for local development. The root `render.yaml` defines both public Render services; it does not provision a database or any paid resources.
 
-### Backend on Render
+### Flask API on Render
 
-The root-level `render.yaml` defines a Python web service with `backend` as its root directory, a Gunicorn start command, and `/api/health` as its health check. Create the service from the Blueprint and configure these environment variables in Render:
+The Blueprint explicitly sets the Python web service to `plan: free`, uses `backend` as its root directory, installs `backend/requirements.txt`, starts Gunicorn, and checks `/api/health`. Its public origin is `https://foodrescue-ai-api.onrender.com`.
 
-- `MONGO_URI`: the MongoDB Atlas connection string. Keep its credentials in Render only.
-- `JWT_SECRET`: Render generates a value for the Blueprint. If configuring the service manually, use a unique random value of at least 32 characters.
-- `CORS_ORIGINS`: the exact Vercel site origin, such as `https://foodrescue.example`, with no path. Multiple origins may be comma-separated.
+The Blueprint generates `JWT_SECRET` and prompts for `MONGO_URI`; keep the Atlas connection string in Render only. `CORS_ORIGINS` is set to the frontend's exact Render origin. Do not choose or upgrade to a paid instance. Free services can spin down when idle and have provider-imposed usage limits, so expect cold starts and no production uptime guarantee.
 
-Configure Atlas network access to allow the Render service's outbound IP addresses. Do not put Atlas credentials in a `VITE_` variable or in frontend configuration.
+### React frontend on Render
 
-### Frontend on Vercel
+The Blueprint builds the static site from `frontend` using `npm ci && npm run build`, publishes `dist`, and rewrites client-side routes to `/index.html`. Its `VITE_API_URL` points to the Flask API origin; this public URL is not a secret. The Render static site plan is free.
 
-Set the Vercel project root directory to `frontend`, with `npm run build` as the build command and `dist` as the output directory. Set this build environment variable:
+Use an Atlas Free (M0) cluster, if available for your account and region. Configure Atlas network access for the Render service's outbound IP addresses; do not allow all IPs as a shortcut. Free cluster storage and performance are limited. Do not put Atlas credentials in a `VITE_` variable or in frontend configuration.
 
-- `VITE_API_URL`: the Render backend origin, such as `https://foodrescue-api.onrender.com` (HTTPS origin only; do not append `/api`).
+This setup uses only Render's free service tiers and Atlas Free, and does not add a card or enable paid services. Free-tier eligibility, limits, and terms are controlled by each provider and can change. If Render or Atlas asks for payment details or offers a paid upgrade during setup, stop rather than continuing; deployment is not guaranteed to be available without payment for every account or region.
 
-Set it for each Vercel environment you deploy. The frontend fails API requests with a configuration error if this value is missing, invalid, or points to localhost in a production build. `frontend/vercel.json` rewrites client-side routes to the SPA entry point so refreshing dashboard URLs serves the application.
-
-Only the local Vite development server proxies `/api` to `127.0.0.1:5000`; deployed frontend requests use `VITE_API_URL`. MongoDB and JWT secrets are read only by the backend.
+Only the local Vite development server proxies `/api` to `127.0.0.1:5000`; deployed frontend requests use `VITE_API_URL`. MongoDB and JWT secrets are read only by the backend. If Render assigns different public origins, update `CORS_ORIGINS` and `VITE_API_URL` to the exact deployed origins before using the app.
 
 ## First-use walkthrough
 
