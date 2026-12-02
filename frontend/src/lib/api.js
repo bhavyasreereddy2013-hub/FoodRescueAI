@@ -1,6 +1,30 @@
-const API_URL = import.meta.env.VITE_API_URL ?? '';
+const API_URL = (import.meta.env.VITE_API_URL ?? '').trim().replace(/\/+$/, '');
+
+function assertProductionApiConfiguration() {
+  if (!import.meta.env.PROD) return;
+  if (!API_URL) {
+    throw new Error('Set VITE_API_URL to the deployed backend origin for production.');
+  }
+
+  let apiUrl;
+  try {
+    apiUrl = new URL(API_URL);
+  } catch {
+    throw new Error('VITE_API_URL must be a valid HTTPS backend origin in production.');
+  }
+  if (
+    apiUrl.protocol !== 'https:' ||
+    ['localhost', '127.0.0.1', '::1', '[::1]'].includes(apiUrl.hostname.toLowerCase())
+  ) {
+    throw new Error('VITE_API_URL must use the deployed HTTPS backend in production.');
+  }
+  if (apiUrl.username || apiUrl.password || apiUrl.pathname !== '/' || apiUrl.search || apiUrl.hash) {
+    throw new Error('VITE_API_URL must be an HTTPS origin without credentials or a path.');
+  }
+}
 
 export async function apiRequest(path, options = {}) {
+  assertProductionApiConfiguration();
   const token = sessionStorage.getItem('foodrescue-token');
   const headers = new Headers(options.headers || {});
 
